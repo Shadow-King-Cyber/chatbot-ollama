@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from openai import OpenAI, OpenAIError
+from openai import APIConnectionError, APIStatusError, OpenAI, OpenAIError
 
 # Carga el .env si existe (es opcional: el bot funciona con los valores por defecto)
 load_dotenv(Path(__file__).resolve().parent / ".env")
@@ -43,6 +43,16 @@ def main() -> None:
 
         try:
             response = client.chat.completions.create(model=MODEL, messages=messages)
+        except APIConnectionError as error:
+            print(f"No se pudo conectar a Ollama en localhost:11434, ¿está corriendo? ({error})\n")
+            messages.pop()  # descarta el mensaje que no se pudo responder
+            continue
+        except APIStatusError as error:
+            status = getattr(error, "status_code", None)
+            print(f"Error de la API de Ollama (HTTP {status}): {error}")
+            print(f"¿Descargaste el modelo? Ejecuta 'ollama pull {MODEL}'.\n")
+            messages.pop()  # descarta el mensaje que no se pudo responder
+            continue
         except OpenAIError as error:
             print(f"Error al llamar al modelo: {error}")
             print(f"Revisa que Ollama esté corriendo y que hayas hecho 'ollama pull {MODEL}'.\n")
